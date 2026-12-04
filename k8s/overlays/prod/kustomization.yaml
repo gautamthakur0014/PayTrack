@@ -1,0 +1,43 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: paytrack
+
+resources:
+  - ../../base
+  - pdb.yaml
+
+configMapGenerator:
+  - name: server-config
+    literals:
+      - NODE_ENV=production
+      - PORT=5000
+      - CLIENT_URL=https://getgautam.co.uk
+      - LOG_LEVEL=info
+      - JWT_ACCESS_EXPIRY=15m
+      - JWT_REFRESH_EXPIRY=7d
+
+patches:
+  - target: { kind: ExternalSecret, name: server-secrets }
+    patch: |-
+      - op: replace
+        path: /spec/dataFrom/0/extract/key
+        value: paytrack/prod/server
+  - target: { kind: Ingress, name: paytrack }
+    patch: |-
+      - op: replace
+        path: /spec/rules/0/host
+        value: getgautam.co.uk
+      - op: replace
+        path: /spec/tls/0/hosts/0
+        value: getgautam.co.uk
+  - target: { kind: Deployment, name: paytrack-server }
+    patch: |-
+      - op: replace
+        path: /spec/replicas
+        value: 2
+  - target: { kind: Deployment, name: paytrack-client }
+    patch: |-
+      - op: replace
+        path: /spec/replicas
+        value: 2

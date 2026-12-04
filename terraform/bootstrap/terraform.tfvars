@@ -1,0 +1,5 @@
+github_owner    = "gautamthakur0014"
+github_owner_id = "172299968"
+github_repo     = "PayTrack"
+github_repo_id  = "1195794753"
+operator_user_name = "terraform_user"

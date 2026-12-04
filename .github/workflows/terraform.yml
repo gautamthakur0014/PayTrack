@@ -1,0 +1,94 @@
+name: Terraform
+
+on:
+  workflow_dispatch:
+    inputs:
+      env:
+        description: Environment
+        type: choice
+        options: [dev, prod]
+        required: true
+      action:
+        description: What to do
+        type: choice
+        options: [plan, apply, destroy]
+        default: plan
+        required: true
+
+concurrency:
+  group: terraform-${{ inputs.env }}
+  cancel-in-progress: false
+
+permissions:
+  id-token: write
+  contents: read
+
+jobs:
+  terraform:
+    runs-on: ubuntu-latest
+    environment: infra-${{ inputs.env }}
+    defaults:
+      run:
+        working-directory: terraform/envs/${{ inputs.env }}
+    env:
+      AWS_REGION: ${{ vars.AWS_REGION }}
+      TF_VAR_extra_admin_arns: ${{ vars.EXTRA_ADMIN_ARNS || '[]' }}
+      TF_IN_AUTOMATION: "true"
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check GitHub OIDC configuration
+        run: |
+          echo "Repository: $GITHUB_REPOSITORY"
+          echo "Ref: $GITHUB_REF"
+          echo "Environment: infra-${{ inputs.env }}"
+          echo "OIDC permission: configured in workflow permissions"
+
+      - name: Test GitHub OIDC token
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const token = await core.getIDToken('sts.amazonaws.com');
+            console.log('GitHub successfully issued OIDC token');
+            console.log('Token length:', token.length);
+
+      - name: Debug OIDC claims
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const token = await core.getIDToken('sts.amazonaws.com');
+            const payload = JSON.parse(
+            Buffer.from(token.split('.')[1], 'base64url').toString()
+            );
+
+            console.log('OIDC issuer:', payload.iss);
+            console.log('OIDC audience:', payload.aud);
+            console.log('OIDC subject:', payload.sub);
+            
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: arn:aws:iam::${{ vars.AWS_ACCOUNT_ID }}:role/paytrack-gha-terraform
+          aws-region: ${{ vars.AWS_REGION }}
+
+      - uses: hashicorp/setup-terraform@v3
+        with: { terraform_version: 1.10.5 }
+
+      - name: Terraform init
+        run: terraform init -input=false -backend-config="bucket=${{ vars.TF_STATE_BUCKET }}"
+
+      - name: Clean up ALB and DNS (destroy only)
+        if: inputs.action == 'destroy'
+        working-directory: .
+        run: bash ./scripts/pre-destroy.sh ${{ inputs.env }}
+
+      - name: Terraform plan
+        run: |
+          if [ "${{ inputs.action }}" = "destroy" ]; then
+            terraform plan -destroy -input=false -out=tfplan
+          else
+            terraform plan -input=false -out=tfplan
+          fi
+
+      - name: Terraform apply
+        if: inputs.action != 'plan'
+        run: terraform apply -input=false tfplan

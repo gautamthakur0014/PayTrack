@@ -1,0 +1,58 @@
+name: Deploy (reusable)
+
+on:
+  workflow_call:
+    inputs:
+      env:    { type: string, required: true }   
+      host:   { type: string, required: true }   
+      sha:    { type: string, required: true }   
+      region: { type: string, required: true }
+      account_id: { type: string, required: true }
+
+permissions:
+  id-token: write   
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.env }}     
+    env:
+      REGISTRY: ${{ inputs.account_id }}.dkr.ecr.${{ inputs.region }}.amazonaws.com
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: arn:aws:iam::${{ inputs.account_id }}:role/paytrack-gha-deploy-${{ inputs.env }}
+          aws-region: ${{ inputs.region }}
+
+      - name: Configure kubectl
+        run: aws eks update-kubeconfig --name paytrack-${{ inputs.env }} --region ${{ inputs.region }}
+
+      - name: Apply manifests
+        working-directory: k8s/overlays/${{ inputs.env }}
+        run: |
+          kustomize version
+          kustomize edit set image \
+            paytrack-server=$REGISTRY/paytrack-server:${{ inputs.sha }} \
+            paytrack-client=$REGISTRY/paytrack-client:${{ inputs.sha }}
+          kubectl apply -k .
+
+      - name: Wait for rollout
+        run: |
+          kubectl -n paytrack rollout status deploy/paytrack-server --timeout=300s
+          kubectl -n paytrack rollout status deploy/paytrack-client --timeout=300s
+
+      - name: Roll back on failure
+        if: failure()
+        run: |
+          kubectl -n paytrack rollout undo deploy/paytrack-server || true
+          kubectl -n paytrack rollout undo deploy/paytrack-client || true
+
+  
+      - name: Smoke test
+        run: |
+          curl -fsS --retry 40 --retry-delay 15 --retry-all-errors --retry-max-time 600 https://${{ inputs.host }}/health
+          curl -fsS -o /dev/null https://${{ inputs.host }}/
+          echo "OK: https://${{ inputs.host }} is live"

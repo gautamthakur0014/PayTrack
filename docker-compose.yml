@@ -1,0 +1,33 @@
+services:
+  mongo:
+    image: mongo:7
+    ports: ["27017:27017"]
+
+  redis:
+    image: redis:7-alpine
+    ports: ["6379:6379"]
+
+  server:
+    build: ./server
+    ports: ["5000:5000"]
+    depends_on: [mongo, redis]
+    environment:
+      NODE_ENV: development        
+      PORT: "5000"
+      CLIENT_URL: http://localhost:8080
+      MONGO_URI: mongodb://mongo:27017/paytrack
+      REDIS_URL: redis://redis:6379
+      JWT_ACCESS_SECRET: local-access-secret
+      JWT_REFRESH_SECRET: local-refresh-secret
+      JWT_ACCESS_EXPIRY: 15m
+      JWT_REFRESH_EXPIRY: 7d
+      COOKIE_SECRET: local-cookie-secret
+
+ 
+  client:
+    build:
+      context: ./client
+      args:
+        VITE_API_URL: http://localhost:5000
+    ports: ["8080:80"]
+    depends_on: [server]

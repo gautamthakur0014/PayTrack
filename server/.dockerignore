@@ -1,0 +1,10 @@
+.env
+.env.*
+node_modules
+logs
+
+# Dev-only noise.
+npm-debug.log
+coverage
+.git
+Dockerfile
