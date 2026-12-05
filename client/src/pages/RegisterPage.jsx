@@ -24,7 +24,7 @@ export default function RegisterPage() {
       <div>
         <div className="lg:hidden flex items-center gap-2 mb-8">
           <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-brand-400 to-brand-600 flex items-center justify-center shadow-glow">
-            <span className="text-white font-display font-bold text-sm">SL</span>
+            <span className="text-white font-display font-bold text-sm">PT</span>
           </div>
           <span className="font-display font-bold text-surface-50 text-lg">PayTrack</span>
         </div>

@@ -39,7 +39,7 @@ export default function App() {
     const token      = localStorage.getItem('access_token');
     const cachedUser = localStorage.getItem('cached_user');
     if (token)           dispatch(fetchMe());
-    else if (cachedUser) dispatch({ type: 'auth/restoreOffline', payload: JSON.parse(cachedUser) });
+    else if (cachedUser && !navigator.onLine) dispatch({ type: 'auth/restoreOffline', payload: JSON.parse(cachedUser) });
     else                 dispatch({ type: 'auth/me/rejected' });
   }, [dispatch]);
 
