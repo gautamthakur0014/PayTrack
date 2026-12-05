@@ -81,8 +81,8 @@ resource "aws_iam_openid_connect_provider" "github" {
 }
 
 locals {
-  # gh = "repo:${var.github_repo}"
-  gh = "repo:${var.github_owner}@${var.github_owner_id}/${var.github_repo}@${var.github_repo_id}"
+  gh = "repo:${var.github_owner}/${var.github_repo}"
+  # gh = "repo:${var.github_owner}@${var.github_owner_id}/${var.github_repo}@${var.github_repo_id}"
 
 
   roles = {
